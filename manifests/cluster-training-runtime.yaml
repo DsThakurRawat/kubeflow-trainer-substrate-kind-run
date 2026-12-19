@@ -1,0 +1,23 @@
+# ClusterTrainingRuntime that runs one plain container: no torch, no distributed
+# launcher. Trainer fills the container with spec.trainer.image/command/env.
+apiVersion: trainer.kubeflow.org/v1alpha1
+kind: ClusterTrainingRuntime
+metadata:
+  name: rl-plain
+  labels:
+    trainer.kubeflow.org/framework: plain
+spec:
+  template:
+    spec:
+      replicatedJobs:
+        - name: node
+          template:
+            metadata:
+              labels:
+                trainer.kubeflow.org/trainjob-ancestor-step: trainer
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: node
+                      image: busybox

@@ -1,0 +1,48 @@
+# ActorTemplate (protojson-shaped ateapi.ActorTemplate) for the rollout phase.
+# Generated per iteration by scripts/30-rollout.sh: the three KUBEFLOW_TRAINER_RL_*
+# values are literal env entries, and the template is immutable, so every
+# iteration needs a new template. That immutability is one of the findings.
+metadata:
+  atespace: ate-rl
+  name: rl-rollout-iter-__ITER__
+workerSelector:
+  matchLabels:
+    workload: counter
+containers:
+  - name: rollout
+    image: __IMAGE__
+    command: ["python", "/app/harness.py"]
+    env:
+      - name: KUBEFLOW_TRAINER_RL_ITERATION
+        value: "__ITER__"
+      - name: KUBEFLOW_TRAINER_RL_TRAJECTORY_URI
+        value: "__TRAJ_URI__"
+      - name: KUBEFLOW_TRAINER_RL_POLICY_URI
+        value: "__POLICY_URI__"
+      - name: KUBEFLOW_TRAINER_RL_POLICY_SERVER_URL
+        value: "http://policy-server.rl.svc.cluster.local:8080"
+      - name: KUBEFLOW_TRAINER_RL_ROLLOUTS
+        value: "4"
+      - name: RL_S3_ENDPOINT
+        value: "http://rustfs.ate-system.svc.cluster.local:9000"
+      - name: RL_S3_ACCESS_KEY
+        value: "rustfsadmin"
+      - name: RL_S3_SECRET_KEY
+        value: "rustfsadmin"
+    wakeupProbe:
+      httpGet:
+        path: /readyz
+        port: 8080
+      # The rollout writes every trajectory before it answers /readyz, so a
+      # resume through the router returns only when the phase is finished.
+      timeoutSeconds: 300
+resources:
+  limits:
+    cpuMillicores: 500
+    memoryBytes: 536870912
+snapshotConfig:
+  # No golden snapshot: a golden actor would run harness.py at template
+  # creation time, before this iteration is supposed to roll out.
+  goldenSnapshotConfig:
+    mode: GOLDEN_SNAPSHOT_MODE_DISABLED
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

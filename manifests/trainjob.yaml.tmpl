@@ -1,0 +1,34 @@
+apiVersion: trainer.kubeflow.org/v1alpha1
+kind: TrainJob
+metadata:
+  name: rl-train-iter-__ITER__
+  namespace: default
+spec:
+  runtimeRef:
+    apiGroup: trainer.kubeflow.org
+    kind: ClusterTrainingRuntime
+    name: rl-plain
+  trainer:
+    numNodes: 1
+    image: __IMAGE__
+    command: ["python", "/app/trainer_step.py"]
+    env:
+      - name: KUBEFLOW_TRAINER_RL_ITERATION
+        value: "__ITER__"
+      - name: KUBEFLOW_TRAINER_RL_TRAJECTORY_URI
+        value: "s3://ate-snapshots/rl/iter-__ITER__/trajectories.jsonl"
+      - name: KUBEFLOW_TRAINER_RL_POLICY_URI
+        value: "s3://ate-snapshots/rl/policies/policy-__ITER__.json"
+      - name: RL_S3_ENDPOINT
+        value: "http://rustfs.ate-system.svc.cluster.local:9000"
+      - name: RL_S3_ACCESS_KEY
+        value: "rustfsadmin"
+      - name: RL_S3_SECRET_KEY
+        value: "rustfsadmin"
+    resourcesPerNode:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi

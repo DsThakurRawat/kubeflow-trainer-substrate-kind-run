@@ -1,0 +1,50 @@
+name: rl-trajectory-uri-handoff-kind
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+
+      - name: 00 environment
+        run: bash scripts/00-env.sh
+
+      - name: 10 kind cluster, Agent Substrate, Trainer
+        run: bash scripts/10-cluster.sh
+
+      - name: 20 harness image and stub policy server
+        run: bash scripts/20-image.sh
+
+      - name: 30 rollout phase on a real Substrate actor
+        continue-on-error: true
+        run: bash scripts/30-rollout.sh
+
+      - name: 40 training phase on a TrainJob
+        continue-on-error: true
+        run: bash scripts/40-train.sh
+
+      - name: 50 verify the hand-off
+        continue-on-error: true
+        run: bash scripts/50-verify.sh
+
+      - name: 99 summary and diagnostics
+        if: always()
+        run: bash scripts/99-summary.sh
+
+      - name: upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-logs
+          path: _out/
+          retention-days: 7
