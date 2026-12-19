@@ -9,8 +9,8 @@ cd "${REPO_ROOT}" || exit 1
 
 IMAGE_REF=$(cat "${OUT}/image-ref.txt")
 export RL_S3_ENDPOINT="http://127.0.0.1:19000"
-export RL_S3_ACCESS_KEY="rustfsadmin"
-export RL_S3_SECRET_KEY="rustfsadmin"
+export RL_S3_ACCESS_KEY="rladmin"
+export RL_S3_SECRET_KEY="rladmin123"
 export RL_S3_BUCKET="rl-trajectories"
 export OUT_DIR="${OUT}"
 

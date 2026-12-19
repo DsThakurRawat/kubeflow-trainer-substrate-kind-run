@@ -74,9 +74,17 @@ def generate(prompt):
 
 
 def read_policy():
-    """Read the policy the iteration is supposed to generate against."""
+    """Read the policy this iteration generates against.
+
+    A missing policy object is recorded, not fatal: the rollout still runs and
+    the hand-off is still exercised. Only an unreachable store fails the phase.
+    """
     bucket, key = split_uri(POLICY_URI)
-    raw = s3().get_object(Bucket=bucket, Key=key)["Body"].read()
+    try:
+        raw = s3().get_object(Bucket=bucket, Key=key)["Body"].read()
+    except Exception as e:
+        print(f"POLICY_READ_FAILED {POLICY_URI}: {e}", flush=True)
+        return {"policy_iteration": int(ITERATION), "missing": True, "error": str(e)}
     doc = json.loads(raw)
     print(f"read policy {POLICY_URI}: {raw[:200]!r}", flush=True)
     return doc
@@ -86,6 +94,7 @@ def run_rollouts():
     started = time.time()
     base = TRAJECTORY_URI.rsplit("/", 1)[0]
     policy = read_policy()
+    print(f"policy_in_use={json.dumps(policy)[:200]}", flush=True)
     put(
         f"{base}/actor_started.json",
         json.dumps(

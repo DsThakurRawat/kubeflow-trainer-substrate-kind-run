@@ -7,8 +7,8 @@ set -uo pipefail
 cd "${REPO_ROOT}" || exit 1
 
 export RL_S3_ENDPOINT="http://127.0.0.1:19000"
-export RL_S3_ACCESS_KEY="rustfsadmin"
-export RL_S3_SECRET_KEY="rustfsadmin"
+export RL_S3_ACCESS_KEY="rladmin"
+export RL_S3_SECRET_KEY="rladmin123"
 export RL_S3_BUCKET="rl-trajectories"
 
 kubectl -n rl port-forward svc/trajstore 19000:9000 > "${OUT}/50-store-pf.log" 2>&1 &
