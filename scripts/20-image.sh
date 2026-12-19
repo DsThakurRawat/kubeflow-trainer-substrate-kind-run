@@ -28,8 +28,8 @@ status "20-image" PASS "pushed localhost:5001/rl-harness@${DIGEST}"
 say "deploying the trajectory store (minio) and the stub policy server"
 kubectl create namespace rl --dry-run=client -o yaml | kubectl apply -f - 2>&1 | tee -a "${OUT}/20-minio.log"
 kubectl apply -f manifests/minio.yaml 2>&1 | tee -a "${OUT}/20-minio.log"
-kubectl -n rl rollout status deploy/minio --timeout=300s 2>&1 | tee -a "${OUT}/20-minio.log"
-kubectl -n rl wait --for=condition=complete job/minio-bucket-init --timeout=300s 2>&1 | tee -a "${OUT}/20-minio.log"
+kubectl -n rl rollout status deploy/minio --timeout=240s 2>&1 | tee -a "${OUT}/20-minio.log"
+kubectl -n rl wait --for=condition=complete job/minio-bucket-init --timeout=240s 2>&1 | tee -a "${OUT}/20-minio.log"
 MINIO_RC=$?
 kubectl -n rl get pods 2>&1 | tee -a "${OUT}/20-minio.log"
 if [ "${MINIO_RC}" != "0" ]; then

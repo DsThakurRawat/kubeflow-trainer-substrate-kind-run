@@ -28,6 +28,7 @@ dump_cluster() {
 dump_logs_ns() {
   local ns="$1" tag="$2"
   {
+    kubectl -n "$ns" describe pods 2>&1 | tail -120
     for p in $(kubectl -n "$ns" get pods -o name 2>/dev/null); do
       echo "===== $ns $p ====="
       kubectl -n "$ns" logs "$p" --all-containers --tail=200 2>&1
