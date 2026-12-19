@@ -51,13 +51,9 @@ jobs:
       - name: 20 harness image, trajectory store, policy server
         run: bash scripts/20-image.sh
 
-      - name: 30 rollout phase on a real Substrate actor
+      - name: 30 phased loop: rollout on a Substrate actor, then a TrainJob, three times
         continue-on-error: true
-        run: bash scripts/30-rollout.sh
-
-      - name: 40 training phase on a TrainJob
-        continue-on-error: true
-        run: bash scripts/40-train.sh
+        run: bash scripts/30-loop.sh
 
       - name: 50 verify the hand-off
         continue-on-error: true
