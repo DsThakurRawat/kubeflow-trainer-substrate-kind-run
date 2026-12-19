@@ -26,13 +26,19 @@ for N in 1 2 3; do
   kubectl -n default get trainjob "${NAME}" -o yaml 2>&1 | tee -a "${OUT}/40-trainjob-${N}-applied.yaml"
 
   DONE=0
-  for _ in $(seq 1 120); do
+  for i in $(seq 1 60); do
     COND=$(kubectl -n default get trainjob "${NAME}" \
       -o jsonpath='{.status.conditions[?(@.type=="Complete")].status}' 2>/dev/null || true)
     if [ "${COND}" = "True" ]; then DONE=1; break; fi
     FAILC=$(kubectl -n default get trainjob "${NAME}" \
       -o jsonpath='{.status.conditions[?(@.type=="Failed")].status}' 2>/dev/null || true)
     if [ "${FAILC}" = "True" ]; then break; fi
+    if [ "${i}" = "12" ] || [ "${i}" = "24" ]; then
+      echo "--- ${NAME} still not complete after $((i*5))s" | tee -a "${OUT}/40-train.log"
+      kubectl -n default get pods -o wide 2>&1 | tee -a "${OUT}/40-train.log"
+      kubectl -n default get jobsets,jobs -o wide 2>&1 | tee -a "${OUT}/40-train.log"
+      kubectl -n default logs -l "jobset.sigs.k8s.io/jobset-name=${NAME}" --tail=40 2>&1 | tee -a "${OUT}/40-train.log" || true
+    fi
     sleep 5
   done
   ELAPSED=$(( $(date +%s) - APPLY_START ))

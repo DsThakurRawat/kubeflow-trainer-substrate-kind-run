@@ -11,11 +11,11 @@ IMAGE_REF=$(cat "${OUT}/image-ref.txt")
 export RL_S3_ENDPOINT="http://127.0.0.1:19000"
 export RL_S3_ACCESS_KEY="rustfsadmin"
 export RL_S3_SECRET_KEY="rustfsadmin"
-export RL_S3_BUCKET="ate-snapshots"
+export RL_S3_BUCKET="rl-trajectories"
 export OUT_DIR="${OUT}"
 
-say "port-forwarding rustfs for object checks"
-kubectl -n ate-system port-forward svc/rustfs 19000:9000 > "${OUT}/30-rustfs-pf.log" 2>&1 &
+say "port-forwarding the trajectory store for object checks"
+kubectl -n rl port-forward svc/minio 19000:9000 > "${OUT}/30-minio-pf.log" 2>&1 &
 PF_PID=$!
 sleep 5
 python3 scripts/s3.py list "rl/" 2>&1 | tee -a "${OUT}/30-s3-before.log" || true
@@ -35,14 +35,14 @@ c = boto3.client("s3", endpoint_url=os.environ["RL_S3_ENDPOINT"],
                  aws_secret_access_key=os.environ["RL_S3_SECRET_KEY"],
                  region_name="us-east-1", config=Config(s3={"addressing_style": "path"}))
 body = open(os.path.join(os.environ["OUT_DIR"], "policy-1.json"), "rb").read()
-c.put_object(Bucket="ate-snapshots", Key="rl/policies/policy-1.json", Body=body)
-print("seeded s3://ate-snapshots/rl/policies/policy-1.json")
+c.put_object(Bucket="rl-trajectories", Key="rl/policies/policy-1.json", Body=body)
+print("seeded s3://rl-trajectories/rl/policies/policy-1.json")
 PY
 
 FAILED=0
 for N in 1 2 3; do
-  TRAJ_URI="s3://ate-snapshots/rl/iter-${N}/trajectories.jsonl"
-  POLICY_URI="s3://ate-snapshots/rl/policies/policy-${N}.json"
+  TRAJ_URI="s3://rl-trajectories/rl/iter-${N}/trajectories.jsonl"
+  POLICY_URI="s3://rl-trajectories/rl/policies/policy-${N}.json"
   ACTOR="rl-actor-${N}"
   TEMPLATE="rl-rollout-iter-${N}"
   PORT=$((18000 + N))
@@ -77,7 +77,7 @@ for N in 1 2 3; do
   cat "${OUT}/30-readyz-${N}.json" | tee -a "${OUT}/30-rollout.log" || true
 
   kubectl ate get actor "${ACTOR}" -a ate-rl -o yaml 2>&1 | tee -a "${OUT}/30-actor-${N}-after.yaml"
-  kubectl ate logs "${ACTOR}" -a ate-rl 2>&1 | tee -a "${OUT}/30-actor-${N}-logs.txt" || true
+  kubectl ate logs actor "${ACTOR}" -a ate-rl 2>&1 | tee -a "${OUT}/30-actor-${N}-logs.txt" || true
 
   if [ "${CODE}" != "200" ]; then
     status "30-iter${N}" FAIL "rollout did not complete (readyz HTTP ${CODE})"

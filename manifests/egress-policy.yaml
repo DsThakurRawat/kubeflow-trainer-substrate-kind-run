@@ -1,11 +1,11 @@
 # Egress policy for one rollout actor. Substrate denies all egress by default,
-# so the actor needs an explicit rule for each in-cluster service it talks to.
+# so the actor needs an explicit rule for each service it talks to.
 rules:
   - http:
       hostnames: ["policy-server.rl.svc.cluster.local"]
       ports:
         numbers: [8080]
   - http:
-      hostnames: ["rustfs.ate-system.svc.cluster.local"]
+      hostnames: ["minio.rl.svc.cluster.local"]
       ports:
         numbers: [9000]

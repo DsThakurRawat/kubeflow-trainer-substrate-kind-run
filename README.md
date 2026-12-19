@@ -55,3 +55,18 @@ The only credentials in here are the throwaway in-cluster object-store
 credentials that Agent Substrate's own kind profile creates (`rustfsadmin`), used
 to reach the snapshot bucket from the test pods. They are not secrets of anyone's
 and they exist only inside the ephemeral kind cluster of one job run.
+
+## Run 1 result (kept for the record)
+
+Run 1 (commit fd9f9c2) had both sides pointed at Agent Substrate's own snapshot
+store (`rustfs` in `ate-system`). Both were refused:
+
+- the TrainJob pod's TCP connect to the rustfs ClusterIP timed out;
+- the actor's request through the egress gateway returned `503`
+  `upstream_reset_before_response_started{connection_timeout}`, so the harness
+  never finished, its wakeup probe never passed, and the actor crashed with
+  `resume failed: ... wakeup probe for "rollout" never returned 200 within 5m0s`.
+
+The snapshot store is walled off to the components that own it, so it cannot
+double as the trajectory store. Run 2 adds a trajectory store of its own
+(`minio` in namespace `rl`) that both security domains can reach.

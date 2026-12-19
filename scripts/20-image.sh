@@ -25,6 +25,20 @@ fi
 echo "localhost:5001/rl-harness@${DIGEST}" | tee "${OUT}/image-ref.txt"
 status "20-image" PASS "pushed localhost:5001/rl-harness@${DIGEST}"
 
+say "deploying the trajectory store (minio) and the stub policy server"
+kubectl create namespace rl --dry-run=client -o yaml | kubectl apply -f - 2>&1 | tee -a "${OUT}/20-minio.log"
+kubectl apply -f manifests/minio.yaml 2>&1 | tee -a "${OUT}/20-minio.log"
+kubectl -n rl rollout status deploy/minio --timeout=300s 2>&1 | tee -a "${OUT}/20-minio.log"
+kubectl -n rl wait --for=condition=complete job/minio-bucket-init --timeout=300s 2>&1 | tee -a "${OUT}/20-minio.log"
+MINIO_RC=$?
+kubectl -n rl get pods 2>&1 | tee -a "${OUT}/20-minio.log"
+if [ "${MINIO_RC}" != "0" ]; then
+  status "20-minio" FAIL "trajectory store did not come up"
+  dump_logs_ns rl 20-logs-minio
+  exit 1
+fi
+status "20-minio" PASS "minio up, bucket rl-trajectories created"
+
 say "deploying the stub policy server"
 sed "s|__IMAGE__|localhost:5001/rl-harness:dev|g" manifests/policy-server.yaml \
   | kubectl apply -f - 2>&1 | tee -a "${OUT}/20-policy-server.log"
