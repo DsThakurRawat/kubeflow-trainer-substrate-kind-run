@@ -11,7 +11,7 @@ export RL_S3_ACCESS_KEY="rustfsadmin"
 export RL_S3_SECRET_KEY="rustfsadmin"
 export RL_S3_BUCKET="rl-trajectories"
 
-kubectl -n rl port-forward svc/minio 19000:9000 > "${OUT}/50-minio-pf.log" 2>&1 &
+kubectl -n rl port-forward svc/trajstore 19000:9000 > "${OUT}/50-store-pf.log" 2>&1 &
 PF_PID=$!
 sleep 5
 

@@ -1,0 +1,134 @@
+# Trajectory store for the experiment.
+#
+# Run 1 pointed both sides at Agent Substrate's snapshot store (rustfs in
+# ate-system): the trainer pod's TCP connect timed out and the actor got
+# 503 upstream_reset_before_response_started through the egress gateway. The
+# snapshot store is walled off to the components that own it.
+#
+# So the hand-off gets its own store in namespace rl, running the SAME image
+# Agent Substrate's own install already pulls and runs successfully
+# (rustfs/rustfs:1.0.3, pinned by digest). No new registry dependency.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: trajstore-data
+  namespace: rl
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trajstore
+  namespace: rl
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: trajstore
+  template:
+    metadata:
+      labels:
+        app: trajstore
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: trajstore
+          image: rustfs/rustfs:1.0.3@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9000
+              name: api
+          env:
+            - name: RUSTFS_ADDRESS
+              value: ":9000"
+            - name: RUSTFS_CONSOLE_ENABLE
+              value: "false"
+            - name: RUSTFS_VOLUMES
+              value: "/data"
+            - name: RUSTFS_ACCESS_KEY
+              value: "rladmin"
+            - name: RUSTFS_SECRET_KEY
+              value: "rladmin123"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            periodSeconds: 3
+            failureThreshold: 40
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: trajstore-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trajstore
+  namespace: rl
+spec:
+  selector:
+    app: trajstore
+  ports:
+    - name: api
+      port: 9000
+      targetPort: 9000
+---
+# Creates the bucket with the harness image we build in this same job, so the
+# bucket step pulls nothing from an external registry.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: trajstore-bucket-init
+  namespace: rl
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      containers:
+        - name: create-bucket
+          image: __IMAGE__
+          command:
+            - python
+            - -c
+            - |
+              import os, time
+              import boto3
+              from botocore.client import Config
+              c = boto3.client("s3", endpoint_url="http://trajstore.rl.svc.cluster.local:9000",
+                               aws_access_key_id="rladmin", aws_secret_access_key="rladmin123",
+                               region_name="us-east-1",
+                               config=Config(s3={"addressing_style": "path"}))
+              for i in range(60):
+                  try:
+                      c.create_bucket(Bucket="rl-trajectories")
+                      print("bucket rl-trajectories created")
+                      break
+                  except Exception as e:
+                      if "BucketAlreadyOwnedByYou" in str(e) or "BucketAlreadyExists" in str(e):
+                          print("bucket already exists"); break
+                      print(f"waiting for trajstore ({i}): {e}", flush=True); time.sleep(2)
+              print([b["Name"] for b in c.list_buckets()["Buckets"]])
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi

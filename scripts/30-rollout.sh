@@ -15,7 +15,7 @@ export RL_S3_BUCKET="rl-trajectories"
 export OUT_DIR="${OUT}"
 
 say "port-forwarding the trajectory store for object checks"
-kubectl -n rl port-forward svc/minio 19000:9000 > "${OUT}/30-minio-pf.log" 2>&1 &
+kubectl -n rl port-forward svc/trajstore 19000:9000 > "${OUT}/30-store-pf.log" 2>&1 &
 PF_PID=$!
 sleep 5
 python3 scripts/s3.py list "rl/" 2>&1 | tee -a "${OUT}/30-s3-before.log" || true

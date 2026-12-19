@@ -6,7 +6,33 @@ on:
     branches: [main]
 
 jobs:
+  # Cheap gate: prove every external image resolves anonymously before the
+  # expensive job starts. Run 2 burned 24 minutes on an ImagePullBackOff.
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: resolve every image by digest
+        run: |
+          set -u
+          FAIL=0
+          check() {
+            echo "--- $1"
+            if docker buildx imagetools inspect "$1" >/dev/null 2>&1; then
+              echo "OK   $1"
+            else
+              echo "FAIL $1"
+              FAIL=1
+            fi
+          }
+          check "rustfs/rustfs:1.0.3@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b"
+          check "python:3.12-slim@sha256:83a3d520b9b3bb2e3e81f8fec33f263e4f51c64f08673e16aba0830a2d4a5a4b"
+          check "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
+          exit $FAIL
+
   run:
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -22,7 +48,7 @@ jobs:
       - name: 10 kind cluster, Agent Substrate, Trainer
         run: bash scripts/10-cluster.sh
 
-      - name: 20 harness image and stub policy server
+      - name: 20 harness image, trajectory store, policy server
         run: bash scripts/20-image.sh
 
       - name: 30 rollout phase on a real Substrate actor

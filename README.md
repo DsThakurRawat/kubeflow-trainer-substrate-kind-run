@@ -68,5 +68,24 @@ store (`rustfs` in `ate-system`). Both were refused:
   `resume failed: ... wakeup probe for "rollout" never returned 200 within 5m0s`.
 
 The snapshot store is walled off to the components that own it, so it cannot
-double as the trajectory store. Run 2 adds a trajectory store of its own
-(`minio` in namespace `rl`) that both security domains can reach.
+double as the trajectory store. Later runs add a trajectory store of their own
+in namespace `rl` that both security domains can reach: a second `rustfs`
+instance running the same pinned image Agent Substrate's own install already
+pulls and runs.
+
+## Pinned versions
+
+Everything that is fetched is pinned, and the resolved versions are written to
+`_out/versions.txt` on every run:
+
+| What | Pin |
+| --- | --- |
+| Agent Substrate | commit `e64c81dd0af0c754200a255daa5b87f73cd3600f` |
+| Kubeflow Trainer | `v2.4.0`, commit `a7b05c24ff0f145368529b5d180c223baf965ef5` |
+| kind node image | `kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5` |
+| harness base image | `python:3.12-slim@sha256:83a3d520b9b3bb2e3e81f8fec33f263e4f51c64f08673e16aba0830a2d4a5a4b` |
+| trajectory store | `rustfs/rustfs:1.0.3@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b` |
+| boto3 | `1.35.99` |
+
+A `preflight` job resolves every external image before the expensive job starts,
+so an unavailable image fails in seconds instead of after a 10-minute timeout.

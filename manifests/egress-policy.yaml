@@ -6,6 +6,6 @@ rules:
       ports:
         numbers: [8080]
   - http:
-      hostnames: ["minio.rl.svc.cluster.local"]
+      hostnames: ["trajstore.rl.svc.cluster.local"]
       ports:
         numbers: [9000]

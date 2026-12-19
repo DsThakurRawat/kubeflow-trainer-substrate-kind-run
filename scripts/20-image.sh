@@ -25,19 +25,22 @@ fi
 echo "localhost:5001/rl-harness@${DIGEST}" | tee "${OUT}/image-ref.txt"
 status "20-image" PASS "pushed localhost:5001/rl-harness@${DIGEST}"
 
-say "deploying the trajectory store (minio) and the stub policy server"
-kubectl create namespace rl --dry-run=client -o yaml | kubectl apply -f - 2>&1 | tee -a "${OUT}/20-minio.log"
-kubectl apply -f manifests/minio.yaml 2>&1 | tee -a "${OUT}/20-minio.log"
-kubectl -n rl rollout status deploy/minio --timeout=240s 2>&1 | tee -a "${OUT}/20-minio.log"
-kubectl -n rl wait --for=condition=complete job/minio-bucket-init --timeout=240s 2>&1 | tee -a "${OUT}/20-minio.log"
-MINIO_RC=$?
-kubectl -n rl get pods 2>&1 | tee -a "${OUT}/20-minio.log"
-if [ "${MINIO_RC}" != "0" ]; then
-  status "20-minio" FAIL "trajectory store did not come up"
-  dump_logs_ns rl 20-logs-minio
+say "deploying the trajectory store (own rustfs, same pinned image Substrate uses)"
+kubectl create namespace rl --dry-run=client -o yaml | kubectl apply -f - 2>&1 | tee -a "${OUT}/20-store.log"
+sed "s|__IMAGE__|localhost:5001/rl-harness:dev|g" manifests/trajectory-store.yaml \
+  | kubectl apply -f - 2>&1 | tee -a "${OUT}/20-store.log"
+kubectl -n rl rollout status deploy/trajstore --timeout=240s 2>&1 | tee -a "${OUT}/20-store.log"
+STORE_RC=$?
+kubectl -n rl wait --for=condition=complete job/trajstore-bucket-init --timeout=240s 2>&1 | tee -a "${OUT}/20-store.log"
+BUCKET_RC=$?
+kubectl -n rl get pods,deploy,svc 2>&1 | tee -a "${OUT}/20-store.log"
+kubectl -n rl logs job/trajstore-bucket-init 2>&1 | tail -5 | tee -a "${OUT}/20-store.log" || true
+if [ "${STORE_RC}" != "0" ] || [ "${BUCKET_RC}" != "0" ]; then
+  status "20-store" FAIL "trajectory store did not come up (rollout=${STORE_RC} bucket=${BUCKET_RC})"
+  dump_logs_ns rl 20-logs-store
   exit 1
 fi
-status "20-minio" PASS "minio up, bucket rl-trajectories created"
+status "20-store" PASS "trajectory store up, bucket rl-trajectories created"
 
 say "deploying the stub policy server"
 sed "s|__IMAGE__|localhost:5001/rl-harness:dev|g" manifests/policy-server.yaml \
